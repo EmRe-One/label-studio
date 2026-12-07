@@ -1,0 +1,86 @@
+{% extends "railtwin_lst/base_studio.html" %}
+
+{% block content %}
+<section class="rt-card">
+  <h2 class="rt-card-title" style="font-size:20px;margin-bottom:6px;">RailTwin LST · Trainingsstudio (Label Studio Edition)</h2>
+  <p class="rt-muted" style="font-size:13px;margin-top:0;">
+    Dieses Trainingsstudio verbindet die vollständige <strong>Label Studio</strong> Annotations-Oberfläche (Canvas-Zoom,
+    Box-Editing, Relationen, Multi-Image, Tastenkürzel) nahtlos mit dem <strong>RailTwin LST PlanPro-Datenmodell</strong>,
+    hochaufgelöstem PDF-Snipping und dem lokalen QLoRA-Feintuning.
+  </p>
+</section>
+
+<div class="rt-grid-2">
+  <section class="rt-card">
+    <h3 class="rt-card-title" style="margin-bottom:8px;">1. PDF-Lagepläne & Tabellen zuschneiden</h3>
+    <ol style="margin:0;padding-left:18px;line-height:1.7;">
+      <li>Wechsle auf <strong>✂ PDF / Bild Snipping</strong> und ziehe eine PDF oder ein Bild auf die Fläche.</li>
+      <li>Nutze das Mausrad zum Zoomen (bei PDFs wird automatisch vektor-scharf über <code>pypdfium2</code> nachgerendert) und mittlere/rechte Maustaste oder <code>Leertaste</code> zum Verschieben.</li>
+      <li>Ziehe einen Rahmen um den gewünschten Ausschnitt, wähle Aufgabe (<code>plan</code>, <code>table</code>, <code>qa</code>), Quellgruppe und Split.</li>
+      <li>Mit <strong>➕ Speichern &amp; weiteren Ausschnitt schneiden</strong> kannst du blitzschnell viele Ausschnitte aus einer mehrseitigen PDF erzeugen.</li>
+      <li>Bestehende Beispiele lassen sich jederzeit neu zuschneiden — bereits markierte Bounding-Boxen werden automatisch in den neuen Ausschnitt umgerechnet.</li>
+    </ol>
+  </section>
+
+  <section class="rt-card">
+    <h3 class="rt-card-title" style="margin-bottom:8px;">2. Direkt auf der Original-PDF annotieren</h3>
+    <ol style="margin:0;padding-left:18px;line-height:1.7;">
+      <li>Öffne ein Beispiel über <strong>🏷 Label Studio</strong> (Plan, Tabelle oder QA). Der Editor lädt immer die <strong>vollständige Original-PDF-Seite</strong> und zoomt automatisch auf den gespeicherten <strong>Trainingsausschnitt</strong>.</li>
+      <li><strong>Navigation:</strong> Mit <strong>Rechtsklick + Ziehen</strong> verschiebst du die PDF frei, mit <strong><code>Strg</code> + Mausrad</strong> zoomst du stufenlos von <strong>8 % bis 3500 %</strong> (mit automatischer Vektor-Nachschärfung beim Hineinzoomen). Über <strong>🎯 Ausschnitt</strong> und <strong>⤢ Seite</strong> oben springst du jederzeit zwischen Ausschnitt und ganzer Seite.</li>
+      <li><strong>Trainingsausschnitt direkt anpassen:</strong> Der türkise Rahmen <strong>Trainingsausschnitt</strong> (Taste <code>A</code>) markiert den Bereich für das Training. Ziehe einfach seine Ecken/Kanten direkt auf der Original-PDF — beim Speichern wird nur die Ausschnitt-Koordinate gemerkt.</li>
+      <li><strong>Neue Region hinzufügen:</strong> Wähle unten eine der <strong>14 LST-Objektklassen</strong> (oder Taste <code>1</code>–<code>9</code> bzw. <code>Z</code> für Zusatzzeichen) und ziehe ein Rechteck auf. Liegt eine Region außerhalb des Rahmens, erweitert sich der Trainingsausschnitt automatisch mit.</li>
+      <li>Klicke <strong>Update / Submit</strong> — Änderungen landen sofort in der <code>.jsonl</code>-Datei. Die hochaufgelösten Trainings-Snippets schneidet RailTwin erst <strong>automatisch beim Trainingsstart</strong>.</li>
+    </ol>
+  </section>
+
+  <section class="rt-card">
+    <h3 class="rt-card-title" style="margin-bottom:8px;">3. Signal-Metadaten &amp; Text per Klick bearbeiten</h3>
+    <ul style="margin:0;padding-left:18px;line-height:1.7;">
+      <li>Klicke auf ein bestehendes Signal (oder eine andere Region): Unten erscheint sofort die Schnellleiste mit <strong>✎ Bezeichnung &amp; PlanPro bearbeiten</strong>, und im Label-Studio-Panel rechts stehen Textfelder für Bezeichnung, Aufschrift und JSON bereit.</li>
+      <li>Mit einem Klick auf <strong>✎ Bezeichnung &amp; PlanPro bearbeiten</strong> (oder oben auf <strong>⚙ LST / PlanPro-Inspektor</strong>) öffnet sich der Inspektor direkt beim angeklickten Objekt.</li>
+      <li>Dort bearbeitest du bequem strukturierte <strong>PlanPro-1.10-Signalattribute</strong> (<code>signalsystem</code>, <code>signal_art</code>, <code>signal_funktion</code>, <code>signal_befestigung</code>, <code>lichtfarbe</code>, <code>ansicht</code>), <code>signal_addons</code> (inkl. „Keine Zusätze sichtbar“ vs. „Ungeprüft“), Tabellenzeilen mit <code>switch_settings</code> sowie QA-Fragen &amp; Antworten.</li>
+      <li>Verknüpfe ein <strong>Zusatzzeichen</strong> per Label-Studio-Relation (<code>R</code> → <code>gehört_zu_Signal</code>) oder direkt im Inspektor über das Auswahlfeld <em>Gehört zu Signal</em>.</li>
+    </ul>
+  </section>
+
+  <section class="rt-card">
+    <h3 class="rt-card-title" style="margin-bottom:8px;">4. Wissensdatenbank, .rtlst &amp; automatisches Snipping beim Training</h3>
+    <ul style="margin:0;padding-left:18px;line-height:1.7;">
+      <li><strong>📚 Wissenskatalog importieren</strong>: Übernimmt geprüfte Ril-819-Symbole direkt aus RailTwin LST als Trainingsbeispiele.</li>
+      <li><strong>📁 .rtlst Projekt importieren</strong>: Übernimmt bestätigte (oder als Entwurf <code>needs_review</code> markierte) Objekte und Tabellen aus einem RailTwin-Projekt.</li>
+      <li><strong>🚀 Training &amp; Auswertung</strong>: Schneidet vor dem Start automatisch alle neuen oder geänderten <strong>Trainingsausschnitte</strong> hochaufgelöst (2400 px) aus den Original-PDFs, startet <code>run_pilot.py</code> im dedizierten CUDA-Environment (<code>training/.venv</code>), wertet Basismodell vs. LoRA-Adapter nach Grundtyp, Zusatzzeichen &amp; Zuordnung aus und exportiert das fertige <code>merged</code>-Modell.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="rt-card">
+  <h3 class="rt-card-title" style="margin-bottom:8px;">Tastenkürzel &amp; Maussteuerung im Überblick</h3>
+  <div class="rt-table-wrap">
+    <table class="rt-table">
+      <thead>
+        <tr>
+          <th>Bereich</th>
+          <th>Taste / Maus</th>
+          <th>Funktion</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Original-PDF Editor</td><td><code>Rechtsklick + Ziehen</code></td><td>Original-PDF frei verschieben (bei jedem Zoomfaktor)</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>Strg + Mausrad</code></td><td>Stufenlos zoomen (8 % bis 3500 %, automatische Vektor-Nachschärfung)</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>A</code> + Linksklick ziehen</td><td><strong>Trainingsausschnitt</strong> direkt auf der Original-PDF setzen oder anpassen</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>1</code> – <code>9</code> / <code>Z</code> + Linksklick ziehen</td><td>Neue Region (LST-Objektklasse oder Zusatzzeichen) zeichnen</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>Linksklick auf Region</code></td><td>Objekt auswählen → Text &amp; PlanPro-Metadaten direkt bearbeiten</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>R</code></td><td>Relation (<code>gehört_zu_Signal</code>) zwischen zwei Boxen anlegen</td></tr>
+        <tr><td>Original-PDF Editor</td><td><code>Strg + Enter</code></td><td>Annotation &amp; Ausschnitt-Koordinaten sofort in JSONL sichern</td></tr>
+        <tr><td>PDF Snipping (Neuanlage)</td><td><code>C</code> / <code>H</code> / <code>Leertaste</code> / <code>0</code></td><td>Ausschnitt-Modus / Hand-Modus / Temporär verschieben / Einpassen</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script nonce="{{ request.csp_nonce }}">
+  window.RT.api("/lst/api/state/").then((st) => window.RT.updateTopbar(st)).catch(() => {});
+</script>
+{% endblock %}

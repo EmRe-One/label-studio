@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{{ page_title|default:"RailTwin LST · Trainingsstudio" }}</title>
+  <link rel="stylesheet" href="/lst/static/railtwin_lst/studio.css"/>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="rt-topbar">
+    <div class="rt-topbar-left">
+      <a class="rt-logo" href="/lst/">
+        <span>RailTwin LST</span>
+        <span class="rt-logo-badge">Label Studio</span>
+      </a>
+      <nav class="rt-nav">
+        <a href="/lst/" class="{% if active_tab == 'hub' %}active{% endif %}">📂 Datensatz & Beispiele</a>
+        <a href="/lst/snipping/" class="{% if active_tab == 'snipping' %}active{% endif %}">✂ PDF / Bild Snipping</a>
+        <a id="top-nav-plan" href="/projects/">🏷 Label Studio: Plan</a>
+        <a id="top-nav-table" href="/projects/">📋 Tabelle</a>
+        <a id="top-nav-qa" href="/projects/">❓ QA</a>
+        <a href="/lst/training/" class="{% if active_tab == 'training' %}active{% endif %}">🚀 Training & Auswertung</a>
+        <a href="/lst/help/" class="{% if active_tab == 'help' %}active{% endif %}">📖 Anleitung</a>
+      </nav>
+    </div>
+    <div class="rt-topbar-right">
+      <span id="top-dataset-pill" class="rt-pill">Datensatz…</span>
+      <span id="top-sync-pill" class="rt-pill rt-pill-ok">✓ Synchron</span>
+      <button id="top-sync-btn" class="rt-btn rt-btn-sm" type="button" title="JSONL & Label Studio synchronisieren">↻ Sync</button>
+    </div>
+  </header>
+
+  <main class="rt-container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="rt-toast" class="rt-toast"></div>
+
+  <script nonce="{{ request.csp_nonce }}">
+    window.RT = {
+      async api(url, opts) {
+        const isForm = opts && opts.body instanceof FormData;
+        const headers = isForm ? {} : { "Content-Type": "application/json" };
+        const resp = await fetch(url, {
+          credentials: "same-origin",
+          headers: { ...headers, ...(opts && opts.headers ? opts.headers : {}) },
+          ...opts,
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.ok === false) {
+          throw new Error(data.error || "Anfrage fehlgeschlagen (" + resp.status + ")");
+        }
+        return data;
+      },
+      esc(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      },
+      toast(msg, isErr) {
+        const el = document.getElementById("rt-toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.className = "rt-toast show" + (isErr ? " err" : "");
+        clearTimeout(window.__rtToastTimer);
+        window.__rtToastTimer = setTimeout(() => { el.className = "rt-toast"; }, isErr ? 5500 : 3200);
+      },
+      updateTopbar(state) {
+        if (!state) return;
+        const p = state.projects || {};
+        if (p.plan) document.getElementById("top-nav-plan").href = "/projects/" + p.plan + "/data";
+        if (p.table) document.getElementById("top-nav-table").href = "/projects/" + p.table + "/data";
+        if (p.qa) document.getElementById("top-nav-qa").href = "/projects/" + p.qa + "/data";
+        const dp = document.getElementById("top-dataset-pill");
+        if (dp) {
+          dp.textContent = state.manifest_name + " · " + (state.rows ? state.rows.length : 0) + " Beispiele";
+          dp.title = state.manifest_path;
+        }
+        const sp = document.getElementById("top-sync-pill");
+        if (sp) {
+          if (state.last_sync_error) {
+            sp.className = "rt-pill rt-pill-warn";
+            sp.textContent = "⚠ Sync-Hinweis";
+            sp.title = state.last_sync_error;
+          } else {
+            sp.className = "rt-pill rt-pill-ok";
+            sp.textContent = "✓ JSONL ↔ Label Studio";
+          }
+        }
+      }
+    };
+
+    document.getElementById("top-sync-btn")?.addEventListener("click", async () => {
+      try {
+        const st = await window.RT.api("/lst/api/manifest/sync/", { method: "POST" });
+        window.RT.updateTopbar(st);
+        window.RT.toast("✓ JSONL-Manifest und Label Studio synchronisiert.");
+        if (typeof window.onRtStateUpdated === "function") window.onRtStateUpdated(st);
+      } catch (e) {
+        window.RT.toast(e.message, true);
+      }
+    });
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

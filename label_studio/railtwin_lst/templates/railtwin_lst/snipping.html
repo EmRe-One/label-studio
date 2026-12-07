@@ -1,0 +1,262 @@
+{% extends "railtwin_lst/base_studio.html" %}
+
+{% block extra_head %}
+<style>
+  .snip-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) {
+    .snip-layout { grid-template-columns: 1fr; }
+  }
+  .snip-stage-card {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .snip-viewport {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 210px);
+    min-height: 460px;
+    background: #172725;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #2b4440;
+    user-select: none;
+  }
+  .snip-viewport canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .snip-dropzone {
+    position: absolute;
+    inset: 24px;
+    border: 2px dashed rgba(154, 214, 203, 0.5);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #d8efea;
+    text-align: center;
+    padding: 24px;
+    background: rgba(16, 40, 36, 0.65);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .snip-dropzone.dragover {
+    border-color: #2dd4bf;
+    background: rgba(10, 110, 99, 0.45);
+  }
+  .snip-dropzone.hidden {
+    display: none;
+  }
+  .snip-hud {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: rgba(12, 34, 31, 0.85);
+    color: #d7efe9;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+  .snip-preview-box {
+    width: 100%;
+    height: 180px;
+    background: #edf3f2;
+    border: 1px solid var(--rt-border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .snip-preview-box canvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .snip-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .snip-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rt-muted);
+  }
+  .snip-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .snip-actions .rt-btn {
+    width: 100%;
+  }
+  .snip-saved-list {
+    margin-top: 12px;
+    border-top: 1px solid var(--rt-border);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .snip-saved-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #f4faf8;
+    border: 1px solid var(--rt-border);
+    font-size: 12px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div
+  id="snip-root"
+  data-example-id="{{ initial_example_id|escape }}"
+  data-image-index="{{ initial_image_index|escape }}"
+  data-mode="{{ initial_mode|escape }}"
+>
+  <div id="snip-context-banner" class="rt-banner" style="display:none;">
+    <div id="snip-context-text"></div>
+    <div class="rt-toolbar">
+      <a id="snip-open-ls-link" href="/projects/" class="rt-btn rt-btn-sm">🏷 In Label Studio öffnen</a>
+      <button id="snip-reset-full-btn" type="button" class="rt-btn rt-btn-sm">↺ Ganze Original-Seite laden</button>
+    </div>
+  </div>
+
+  <div class="snip-layout">
+    <!-- Left: Interactive PDF / Image Canvas -->
+    <section class="rt-card snip-stage-card">
+      <div class="rt-toolbar" style="justify-content:space-between;">
+        <div class="rt-toolbar">
+          <input id="snip-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp" style="display:none;"/>
+          <button id="snip-upload-btn" type="button" class="rt-btn rt-btn-primary rt-btn-sm">📄 PDF / Bild wählen…</button>
+          <span id="snip-filename" class="rt-muted">Keine Datei geladen</span>
+        </div>
+
+        <div class="rt-toolbar" id="snip-page-controls" style="display:none;">
+          <button id="snip-prev-page" type="button" class="rt-btn rt-btn-sm" title="Vorherige Seite">◀</button>
+          <span class="rt-muted">Seite</span>
+          <input id="snip-page-input" type="number" min="1" value="1" class="rt-input" style="width:62px;padding:3px 6px;"/>
+          <span id="snip-page-total" class="rt-muted">/ 1</span>
+          <button id="snip-next-page" type="button" class="rt-btn rt-btn-sm" title="Nächste Seite">▶</button>
+        </div>
+
+        <div class="rt-toolbar">
+          <button id="snip-tool-crop" type="button" class="rt-btn rt-btn-sm rt-btn-primary" title="Ausschnitt ziehen (C)">✂ Ausschnitt</button>
+          <button id="snip-tool-pan" type="button" class="rt-btn rt-btn-sm" title="Ansicht verschieben (H oder Leertaste)">✋ Verschieben</button>
+          <button id="snip-zoom-out" type="button" class="rt-btn rt-btn-sm" title="Verkleinern">−</button>
+          <button id="snip-zoom-fit" type="button" class="rt-btn rt-btn-sm" title="Einpassen">Einpassen</button>
+          <button id="snip-zoom-in" type="button" class="rt-btn rt-btn-sm" title="Vergrößern">+</button>
+          <button id="snip-select-all" type="button" class="rt-btn rt-btn-sm" title="Gesamte Seite auswählen">Ganze Seite</button>
+        </div>
+      </div>
+
+      <div id="snip-viewport" class="snip-viewport">
+        <canvas id="snip-canvas"></canvas>
+        <div id="snip-dropzone" class="snip-dropzone">
+          <div style="font-size:34px;">📄✂</div>
+          <div style="font-size:16px;font-weight:700;">PDF-Lageplan, Tabelle oder Bild hierher ziehen</div>
+          <div class="rt-muted" style="color:#a9ccc5;max-width:460px;">
+            Unterstützt hochauflösende Vektor-PDFs (mit scharfem Detail-Zoom über <code>pypdfium2</code>) sowie PNG, JPG, TIFF und WebP.
+            Aus einer PDF können beliebig viele Ausschnitte direkt als Trainingsbeispiele erstellt werden.
+          </div>
+          <button id="snip-drop-btn" type="button" class="rt-btn rt-btn-primary">Datei auswählen…</button>
+        </div>
+        <div id="snip-hud" class="snip-hud">Bereit · Mausrad = Zoom · Mittlere/Rechte Maustaste = Verschieben</div>
+      </div>
+    </section>
+
+    <!-- Right: Preview & Save Controls -->
+    <aside class="rt-card">
+      <h2 class="rt-card-title" style="margin-bottom:10px;">Ausschnitt & Zielbeispiel</h2>
+      <div class="snip-preview-box">
+        <canvas id="snip-preview-canvas" width="320" height="170"></canvas>
+      </div>
+      <div id="snip-rect-info" class="rt-muted" style="margin-bottom:12px;">Kein Ausschnitt markiert</div>
+
+      <div id="snip-new-fields">
+        <div class="snip-field">
+          <label for="snip-task">Aufgabe</label>
+          <select id="snip-task" class="rt-select">
+            <option value="plan">plan — Lageplan (Signale, Weichen, PlanPro & Zusatzzeichen)</option>
+            <option value="table">table — Tabelle (Weichen-, Signal-, D-Weg-Tabelle)</option>
+            <option value="qa">qa — Fachfrage (QA mit Bildbelegen)</option>
+          </select>
+        </div>
+        <div class="snip-field">
+          <label for="snip-group">Quellgruppe (für Train/Test-Trennung)</label>
+          <input id="snip-group" type="text" class="rt-input" placeholder="z. B. lageplan-bf-nord"/>
+        </div>
+        <div class="snip-field">
+          <label for="snip-split">Aufteilung (Split)</label>
+          <select id="snip-split" class="rt-select">
+            <option value="train">train (Training)</option>
+            <option value="validation">validation (Validierung)</option>
+            <option value="test">test (Auswertung / Test)</option>
+          </select>
+        </div>
+        <div class="snip-field">
+          <label for="snip-example-id">Beispiel-ID (optional, sonst automatisch)</label>
+          <input id="snip-example-id" type="text" class="rt-input" placeholder="automatisch"/>
+        </div>
+        <div class="snip-field" id="snip-question-wrap" style="display:none;">
+          <label for="snip-question">Fachfrage (QA)</label>
+          <textarea id="snip-question" rows="2" class="rt-textarea" placeholder="z. B. Welches Zusatzzeichen zeigt Signal N3?"></textarea>
+        </div>
+      </div>
+
+      <div class="snip-actions" id="snip-actions-new">
+        <button id="snip-save-open-btn" type="button" class="rt-btn rt-btn-primary" disabled>
+          ✓ Speichern & in Label Studio öffnen
+        </button>
+        <button id="snip-save-stay-btn" type="button" class="rt-btn" disabled>
+          ➕ Speichern & weiteren Ausschnitt schneiden
+        </button>
+      </div>
+
+      <div class="snip-actions" id="snip-actions-existing" style="display:none;">
+        <button id="snip-replace-btn" type="button" class="rt-btn rt-btn-primary" disabled>
+          ✓ Bild auf Auswahl zuschneiden (Boxen umrechnen)
+        </button>
+        <button id="snip-add-image-btn" type="button" class="rt-btn" disabled>
+          ➕ Als weiteres Bild zum Beispiel hinzufügen
+        </button>
+        <button id="snip-save-as-new-btn" type="button" class="rt-btn" disabled>
+          ✂ Stattdessen als neues separates Beispiel speichern
+        </button>
+      </div>
+
+      <div id="snip-saved-wrap" style="display:none;">
+        <div class="rt-muted" style="margin-top:12px;font-weight:700;">In dieser Sitzung erstellt:</div>
+        <div id="snip-saved-list" class="snip-saved-list"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/lst/static/railtwin_lst/snipping.js"></script>
+{% endblock %}

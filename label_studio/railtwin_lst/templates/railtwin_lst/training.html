@@ -1,0 +1,234 @@
+{% extends "railtwin_lst/base_studio.html" %}
+
+{% block extra_head %}
+<style>
+  .tr-controls {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) 120px auto;
+    gap: 10px;
+    align-items: end;
+  }
+  @media (max-width: 820px) {
+    .tr-controls { grid-template-columns: 1fr; }
+  }
+  .tr-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tr-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rt-muted);
+  }
+  .tr-artifact-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .tr-artifact-label {
+    min-width: 195px;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--rt-brand-dark);
+  }
+  .tr-artifact-path {
+    flex: 1;
+    min-width: 240px;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    background: #f5faf9;
+  }
+  .tr-signal-box {
+    background: #f5fbf9;
+    border: 1px solid var(--rt-border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .tr-diff-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .tr-diff-col {
+    border: 1px solid var(--rt-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+  }
+  .tr-diff-head {
+    padding: 8px 12px;
+    background: #f4faf8;
+    border-bottom: 1px solid var(--rt-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .tr-diff-pre {
+    margin: 0;
+    padding: 12px;
+    background: #102422;
+    color: #d9f2ec;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow: auto;
+    max-height: 480px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    flex: 1;
+  }
+  .tr-phase-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #94a3b8;
+    margin-right: 6px;
+  }
+  .tr-phase-dot.live {
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  }
+  .tr-phase-dot.failed { background: #ef4444; }
+  .tr-phase-dot.finished { background: #0a6e63; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="tr-readiness-banner" class="rt-banner">
+  <span id="tr-readiness-text">Prüfe Trainingsbereitschaft…</span>
+  <button id="tr-assign-test-btn" type="button" class="rt-btn rt-btn-sm" style="display:none;">
+    Letzte Quellgruppe als Test setzen
+  </button>
+</div>
+
+<section class="rt-card">
+  <div class="rt-card-header">
+    <h2 class="rt-card-title">QLoRA-Training & Auswertung starten</h2>
+    <span class="rt-muted">Trainiert mit <code>training/.venv</code> (CUDA) gegen <code>run_pilot.py</code></span>
+  </div>
+  <div class="tr-controls">
+    <div class="tr-field">
+      <label for="tr-model-input">Lokaler Basismodell-Ordner (Qwen2.5-VL)</label>
+      <input id="tr-model-input" type="text" class="rt-input rt-mono" placeholder="target/training-model"/>
+    </div>
+    <div class="tr-field">
+      <label for="tr-steps-input">Max. Schritte (leer = Auto)</label>
+      <input id="tr-steps-input" type="number" min="1" class="rt-input" placeholder="Auto"/>
+    </div>
+    <div class="rt-toolbar">
+      <button id="tr-start-btn" type="button" class="rt-btn rt-btn-primary">▶ Training starten</button>
+      <button id="tr-cancel-btn" type="button" class="rt-btn rt-btn-danger" style="display:none;">⏹ Lauf abbrechen</button>
+    </div>
+  </div>
+  <div id="tr-pending-crops-note" class="rt-muted" style="margin-top:8px;font-size:12px;display:none;"></div>
+</section>
+
+<section class="rt-card">
+  <div class="rt-card-header">
+    <div class="rt-toolbar">
+      <h2 class="rt-card-title" style="margin-right:8px;">Trainingslauf</h2>
+      <select id="tr-run-select" class="rt-select" style="min-width:260px;"></select>
+      <button id="tr-refresh-btn" type="button" class="rt-btn rt-btn-sm">↻ Aktualisieren</button>
+    </div>
+    <div class="rt-toolbar">
+      <span id="tr-phase-badge" class="rt-badge"><span class="tr-phase-dot"></span>Kein Lauf gewählt</span>
+      <span id="tr-manifest-match" class="rt-muted"></span>
+    </div>
+  </div>
+
+  <div class="rt-tabs">
+    <button type="button" class="rt-tab active" data-tab="summary">📊 Ergebnis & Modellpfade</button>
+    <button type="button" class="rt-tab" data-tab="answers">🔍 Antwortvergleich</button>
+    <button type="button" class="rt-tab" data-tab="log">📜 Protokoll</button>
+  </div>
+
+  <!-- Tab: Ergebnis -->
+  <div id="tr-tab-summary">
+    <p id="tr-note" class="rt-muted" style="margin-top:0;"></p>
+    <div class="rt-table-wrap">
+      <table class="rt-table">
+        <thead>
+          <tr>
+            <th>Modell</th>
+            <th>Aufgabe</th>
+            <th>Beispiele</th>
+            <th>Gültiges JSON</th>
+            <th>Inhalt exakt</th>
+            <th>Mit Beleg exakt</th>
+          </tr>
+        </thead>
+        <tbody id="tr-scores-body">
+          <tr><td colspan="6" class="rt-muted">Keine Kennzahlen vorhanden.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="tr-signal-summary" class="tr-signal-box" style="display:none;"></div>
+
+    <div id="tr-artifacts-wrap" style="margin-top:16px;display:none;">
+      <h3 style="margin:0 0 8px;font-size:14px;color:var(--rt-brand-dark);">Exportierte Modell-Artefakte</h3>
+      <div id="tr-artifacts-list"></div>
+      <div class="rt-muted" style="margin-top:6px;">
+        Tipp: Kopiere den Pfad »Zusammengeführtes Modell« und hinterlege ihn in RailTwin LST als lokales KI-Modell.
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Antwortvergleich -->
+  <div id="tr-tab-answers" style="display:none;">
+    <div class="rt-toolbar">
+      <label for="tr-case-select" class="rt-muted" style="font-weight:700;">Testbeispiel:</label>
+      <select id="tr-case-select" class="rt-select" style="min-width:280px;"></select>
+      <a id="tr-open-case-ls" href="/projects/" class="rt-btn rt-btn-sm rt-btn-primary" style="display:none;">
+        🏷 Beispiel im Label Studio Editor öffnen
+      </a>
+    </div>
+    <div id="tr-diff-empty" class="rt-muted" style="margin-top:14px;">
+      Für diesen Trainingslauf liegen noch keine gespeicherten Testantworten vor.
+    </div>
+    <div id="tr-diff-grid" class="tr-diff-grid" style="display:none;">
+      <div class="tr-diff-col">
+        <div class="tr-diff-head">
+          <span>Sollantwort (Ground Truth)</span>
+          <span class="rt-badge">Referenz</span>
+        </div>
+        <pre id="tr-diff-expected" class="tr-diff-pre"></pre>
+      </div>
+      <div class="tr-diff-col">
+        <div class="tr-diff-head">
+          <span>Basismodell</span>
+          <span id="tr-diff-base-badge" class="rt-badge">–</span>
+        </div>
+        <pre id="tr-diff-base" class="tr-diff-pre"></pre>
+      </div>
+      <div class="tr-diff-col">
+        <div class="tr-diff-head">
+          <span>Mit LoRA-Adapter</span>
+          <span id="tr-diff-adapter-badge" class="rt-badge">–</span>
+        </div>
+        <pre id="tr-diff-adapter" class="tr-diff-pre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Protokoll -->
+  <div id="tr-tab-log" style="display:none;">
+    <pre id="tr-log-pre" class="rt-pre">Kein Protokoll geladen.</pre>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/lst/static/railtwin_lst/training.js"></script>
+{% endblock %}

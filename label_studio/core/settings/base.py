@@ -263,6 +263,7 @@ INSTALLED_APPS = [
     'ml_model_providers',
     'jwt_auth',
     'session_policy',
+    'railtwin_lst',
 ]
 
 MIDDLEWARE = [
@@ -274,6 +275,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'core.middleware.XApiKeySupportMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'railtwin_lst.middleware.RailTwinAutoLoginMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'core.middleware.NoindexUrlMiddleware',
     'core.middleware.CommonMiddlewareAppendSlashWithoutRedirect',  # instead of 'CommonMiddleware'

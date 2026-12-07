@@ -1,0 +1,163 @@
+{% extends "railtwin_lst/base_studio.html" %}
+{% block content %}
+<div class="rt-banner" id="hub-readiness-banner">
+  <span id="hub-readiness-text">Lade Trainingsdatensatz…</span>
+  <div class="rt-toolbar">
+    <button id="hub-assign-test-btn" class="rt-btn rt-btn-sm" type="button" style="display:none;">Letzte Quellgruppe als Test setzen</button>
+    <a class="rt-btn rt-btn-sm rt-btn-primary" href="/lst/training/">🚀 Training & Auswertung</a>
+  </div>
+</div>
+
+<!-- Dataset & Quick Import Card -->
+<div class="rt-card">
+  <div class="rt-card-header">
+    <div>
+      <h2 class="rt-card-title">Datensatz & Quellen</h2>
+      <div class="rt-muted rt-mono" id="hub-manifest-path">—</div>
+    </div>
+    <div class="rt-toolbar">
+      <select id="hub-dataset-select" class="rt-select" style="min-width:260px;"></select>
+      <button id="hub-open-path-btn" class="rt-btn" type="button">📂 Pfad öffnen / Neu…</button>
+      <a class="rt-btn rt-btn-primary" href="/lst/snipping/">📄 + Aus PDF / Bild (Snipping)</a>
+      <button id="hub-catalog-btn" class="rt-btn" type="button">📚 Signal aus Wissensdatenbank…</button>
+      <button id="hub-project-btn" class="rt-btn" type="button">🏗 Aus Projekt (.rtlst)…</button>
+    </div>
+  </div>
+  <div class="rt-stats" id="hub-stats"></div>
+</div>
+
+<!-- Examples List Card -->
+<div class="rt-card">
+  <div class="rt-card-header">
+    <h2 class="rt-card-title">Trainingsbeispiele (<span id="hub-filtered-count">0</span>)</h2>
+    <div class="rt-toolbar">
+      <input id="hub-search" class="rt-input" type="search" placeholder="Suchen (ID, Quellgruppe, Katalog, Frage)…" style="width:280px;"/>
+      <select id="hub-filter-task" class="rt-select">
+        <option value="">Alle Aufgaben</option>
+        <option value="plan">Plan</option>
+        <option value="table">Tabelle</option>
+        <option value="qa">Frage & Antwort</option>
+      </select>
+      <select id="hub-filter-split" class="rt-select">
+        <option value="">Alle Aufteilungen</option>
+        <option value="train">Training</option>
+        <option value="validation">Validierung</option>
+        <option value="test">Test</option>
+      </select>
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;">
+        <input id="hub-filter-drafts" type="checkbox"/> Nur Entwürfe
+      </label>
+      <a id="hub-open-ls-plan" class="rt-btn rt-btn-primary" href="/projects/">🏷 In Label Studio annotieren</a>
+    </div>
+  </div>
+
+  <div class="rt-table-wrap">
+    <table class="rt-table">
+      <thead>
+        <tr>
+          <th>Bild</th>
+          <th>Beispiel-ID</th>
+          <th>Aufgabe</th>
+          <th>Quellgruppe</th>
+          <th>Aufteilung</th>
+          <th>Labels</th>
+          <th>Status</th>
+          <th style="text-align:right;">Aktionen</th>
+        </tr>
+      </thead>
+      <tbody id="hub-examples-tbody">
+        <tr><td colspan="8" class="rt-muted">Lade Beispiele…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal: Open or Create JSONL Dataset -->
+<div class="rt-modal-backdrop" id="modal-manifest">
+  <div class="rt-modal" style="max-width:600px;">
+    <div class="rt-modal-head">
+      <h3>📂 JSONL-Datensatz öffnen oder neu anlegen</h3>
+      <button class="rt-btn rt-btn-sm" data-close-modal="modal-manifest" type="button">✕</button>
+    </div>
+    <div class="rt-modal-body">
+      <p class="rt-muted">Gib einen absoluten oder relativen Pfad im Trainingsordner an (z. B. <span class="rt-mono">data/eigene-plaene/examples.jsonl</span>).</p>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-weight:600;margin-bottom:4px;">Dateipfad (.jsonl)</label>
+        <input id="manifest-path-input" class="rt-input" style="width:100%;" placeholder="data/mein-datensatz/examples.jsonl"/>
+      </div>
+      <label style="display:inline-flex;align-items:center;gap:6px;">
+        <input id="manifest-create-check" type="checkbox"/> Als neuen, leeren Datensatz anlegen
+      </label>
+    </div>
+    <div class="rt-modal-foot">
+      <button class="rt-btn" data-close-modal="modal-manifest" type="button">Abbrechen</button>
+      <button id="manifest-submit-btn" class="rt-btn rt-btn-primary" type="button">Öffnen / Erstellen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Knowledge Base Symbol Catalog Import -->
+<div class="rt-modal-backdrop" id="modal-catalog">
+  <div class="rt-modal">
+    <div class="rt-modal-head">
+      <h3>📚 Signale aus der RailTwin-Wissensdatenbank importieren</h3>
+      <button class="rt-btn rt-btn-sm" data-close-modal="modal-catalog" type="button">✕</button>
+    </div>
+    <div class="rt-modal-body">
+      <div class="rt-toolbar" style="margin-bottom:10px;">
+        <input id="catalog-search" class="rt-input" type="search" placeholder="Signal oder Richtlinie filtern…" style="flex:1;min-width:220px;"/>
+        <button id="catalog-select-verified" class="rt-btn rt-btn-sm" type="button">Geprüfte auswählen</button>
+        <button id="catalog-select-none" class="rt-btn rt-btn-sm" type="button">Auswahl leeren</button>
+      </div>
+      <div id="catalog-list-wrap" style="max-height:420px;overflow:auto;border:1px solid #d4e1de;border-radius:7px;">
+        <table class="rt-table">
+          <thead>
+            <tr>
+              <th style="width:32px;"></th>
+              <th>Signal</th>
+              <th>Quelle / Richtlinie</th>
+              <th>Prüfstatus</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-tbody">
+            <tr><td colspan="4" class="rt-muted">Lade Symbolkatalog…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="rt-modal-foot">
+      <span id="catalog-selected-info" class="rt-muted" style="margin-right:auto;">0 ausgewählt</span>
+      <button class="rt-btn" data-close-modal="modal-catalog" type="button">Abbrechen</button>
+      <button id="catalog-import-submit" class="rt-btn rt-btn-primary" type="button">Auswahl übernehmen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: RailTwin Project (.rtlst) Import -->
+<div class="rt-modal-backdrop" id="modal-project">
+  <div class="rt-modal" style="max-width:620px;">
+    <div class="rt-modal-head">
+      <h3>🏗 Objekte aus RailTwin-Projekt (.rtlst) importieren</h3>
+      <button class="rt-btn rt-btn-sm" data-close-modal="modal-project" type="button">✕</button>
+    </div>
+    <div class="rt-modal-body">
+      <p class="rt-muted">Importiert Planmarkierungen und LST-Objekte schreibgeschützt aus einer <span class="rt-mono">.rtlst</span>-Projektdatei über das native RailTwin-Hilfsprogramm.</p>
+      <div style="margin-bottom:12px;">
+        <label style="display:block;font-weight:600;margin-bottom:4px;">Pfad zur Projektdatei (.rtlst)</label>
+        <input id="project-path-input" class="rt-input" style="width:100%;" placeholder="C:\Pfad\zum\Bahnhof.rtlst"/>
+      </div>
+      <label style="display:inline-flex;align-items:center;gap:6px;">
+        <input id="project-include-drafts" type="checkbox"/> Auch ungeprüfte Projektmarkierungen als Entwürfe (needs_review) übernehmen
+      </label>
+    </div>
+    <div class="rt-modal-foot">
+      <button class="rt-btn" data-close-modal="modal-project" type="button">Abbrechen</button>
+      <button id="project-import-submit" class="rt-btn rt-btn-primary" type="button">Import starten</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script nonce="{{ request.csp_nonce }}" src="/lst/static/railtwin_lst/hub.js"></script>
+{% endblock %}

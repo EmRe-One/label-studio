@@ -36,6 +36,10 @@ def main(request):
             logout(request)
             return redirect(reverse('user-login'))
 
+        # RailTwin LST Studio landing hub
+        if os.environ.get('RAILTWIN_AUTO_LOGIN', '1') == '1':
+            return redirect('/lst/')
+
         # business mode access
         return render(request, 'home/home.html')
 
